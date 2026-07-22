@@ -160,7 +160,7 @@
     box-shadow:0 6px 0 #B8750E,0 0 30px rgba(255,210,74,.9),inset 0 2px 8px rgba(255,255,255,.6);
     position:relative;}
   .coin-circle::after{content:"";position:absolute;width:38px;height:38px;border-radius:50%;
-    border:2px solid rgba(232,155,26,.5);}
+    background:radial-gradient(circle at 40% 35%,#FFE97C 0%,#F5A623 50%,#D4890E 100%);box-shadow:inset 0 2px 6px rgba(255,255,255,.5),inset 0 -2px 4px rgba(0,0,0,.25);}
   .coin-plus{position:absolute;top:-10px;right:-16px;font-size:28px;font-weight:900;
     color:#FFD24A;text-shadow:0 3px 0 #B8750E,0 0 16px rgba(255,210,74,.9);
     animation:plusBounce .5s .25s cubic-bezier(.34,1.56,.64,1) forwards;opacity:0;}
@@ -246,7 +246,7 @@
     .btn{font-size:14px;padding:10px 16px;}
     .float-text.big{font-size:36px;}
     .coin-circle{width:46px;height:46px;font-size:24px;}
-    .coin-circle::after{width:28px;height:28px;}
+    .coin-circle::after{width:28px;height:28px;}  /* Mobile coin: already solid from base styles */
     .coin-plus{font-size:22px;}
   }
   @media (max-width:360px){
@@ -378,6 +378,17 @@ function resize(){
 window.addEventListener('resize',resize);
 window.addEventListener('orientationchange',()=>setTimeout(resize,100));
 resize();
+
+/* ---------- 响应式马匹参数 ---------- */
+function getHorseScale(){ return Math.min(1.25, W/480); }
+function getFencePositions(){ return W>=600 ? [W*0.52,W*0.66,W*0.80] : [W*0.62,W*0.76,W*0.90]; }
+function getHorseStopX(){
+  const hs=getHorseScale();
+  const fp=getFencePositions();
+  const gap=W>=600?22:14;
+  return fp[0]-29-92*hs-gap;
+}
+function getHorseStartX(){ return W>=600?80:Math.max(20,W*0.06); }
 
 /* ---------- 马皮肤定义 ---------- */
 const HORSES=[
@@ -1375,7 +1386,7 @@ function spawnCoinPop(x,y){
   el.className='coin-pop';
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,0)';
-  el.innerHTML='<div class="coin-circle">🪙</div><div class="coin-plus">+20</div>';
+  el.innerHTML='<div class="coin-circle"><span style="font-size:20px;color:#D4890E;font-weight:900;position:relative;z-index:2;text-shadow:0 1px 0 rgba(255,255,255,.5);">$</span></div><div class="coin-plus">+20</div>';
   document.getElementById('app').appendChild(el);
   setTimeout(()=>el.remove(),1600);
 }
@@ -1424,7 +1435,7 @@ function loop(t){
     // 栏杆绘制：题目弹出时显示三色栏杆（先画栏杆）
     if(G.fenceTriggered && G.paused){
       const fy=H*0.6, fh=H*0.26;
-      const fencePositions=[W*0.52, W*0.66, W*0.80];
+      const fencePositions=getFencePositions();
       for(let i=0;i<3;i++){
         let state='idle';
         if(G.answered){
@@ -1436,7 +1447,7 @@ function loop(t){
       }
     }
     // 马画在栏杆之后，确保不被栏杆遮挡
-    drawHorse(G.horseX,G.horseY,G.horse,1.25);
+    drawHorse(G.horseX,G.horseY,G.horse,getHorseScale());
 
     updateParticles(dt);drawParticles();
 
@@ -1521,7 +1532,7 @@ function startRun(){
   document.getElementById('selectScreen').classList.add('hidden');
   G.scene='countdown';
   G.level=0;G.gold=0;G.correct=0;G.timeLeft=60;
-  G.horseX=80;G.horseY=H*0.7;G.targetX=80;
+  G.horseX=getHorseStartX();G.horseY=H*0.7;G.targetX=getHorseStartX();
   G.running=false;G.paused=false;G.finished=false;
   G.particles=[];G.fenceTriggered=false;G.answered=false;
   G.startTime=Date.now();
@@ -1559,7 +1570,7 @@ function autoStartRun(){
   if(G.scene!=='racing')return;
   if(G.paused||G.running||G.fenceTriggered||G.finished)return;
   G.running=true;
-  G.targetX=W*0.47;  // 跑到第一个栏杆前
+  G.targetX=getHorseStopX();  // 跑到第一个栏杆前
   SFX.run();
 }
 
@@ -1572,7 +1583,7 @@ function onCanvasTap(e){
   if(!G.running && !G.fenceTriggered && !G.finished){
     document.getElementById('tapHint').style.display='none';
     G.running=true;
-    G.targetX=W*0.47;  // 跑到栏杆前
+    G.targetX=getHorseStopX();  // 跑到栏杆前
     SFX.run();
   }
 }
@@ -1686,18 +1697,18 @@ function nextLevel(wasCorrect){
   }
   // 答对继续跑，答错马减速一下再跑（这里通过延迟体现）
   if(wasCorrect){
-    G.horseX=80;
+    G.horseX=getHorseStartX();
   }else{
     // 撞栏减速：马退一点
-    G.horseX=60;
+    G.horseX=G.horseX>40?40:G.horseX;
   }
-  G.targetX=80;
+  G.targetX=getHorseStartX();
   updateTopbar();
   // 自动开始跑向下一关（无需再点击马）
   setTimeout(()=>{
     if(G.scene==='racing'){
       G.running=true;
-      G.targetX=W*0.47;  // 跑到下一个栏杆前
+      G.targetX=getHorseStopX();  // 跑到下一个栏杆前
       SFX.run();
     }
   },350);
